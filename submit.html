@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>题目提交平台 - 提交题目</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>题目提交平台</h1>
+            <div class="nav-bar">
+                <a href="submit.html" class="nav-btn">提交题目</a>
+                <a href="view.html" class="nav-btn">查看已提交题目</a>
+            </div>
+        </div>
+
+        <h2>提交新题目</h2>
+
+        <form id="question-form">
+            <div class="form-section">
+                <h3>基本信息</h3>
+                <div class="form-group">
+                    <label for="version">版本:</label>
+                    <input type="text" id="version" name="version" value="v5" readonly>
+                </div>
+
+                <div class="form-group">
+                    <label for="capability">能力分类:</label>
+                    <select id="capability" name="capability" required>
+                        <option value="">请选择能力分类</option>
+                        <option value="batch_processing">批处理 (batch_processing)</option>
+                        <option value="data_diagnosis">数据诊断 (data_diagnosis)</option>
+                        <option value="scientific_analysis">科学分析 (scientific_analysis)</option>
+                        <option value="structure_construction">结构建造 (structure_construction)</option>
+                        <option value="workflow_orchestration">工作流编排 (workflow_orchestration)</option>
+                        <option value="safety_refusal">安全拒绝 (safety_refusal)</option>
+                        <option value="execution_contract">执行合约 (execution_contract)</option>
+                        <option value="input_generation">输入生成 (input_generation)</option>
+                        <option value="structure_retrieval">结构检索 (structure_retrieval)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="domain">领域分类:</label>
+                    <select id="domain" name="domain" required>
+                        <option value="">请选择领域分类</option>
+                        <option value="agnostic">通用 (agnostic)</option>
+                        <option value="alloy">合金 (alloy)</option>
+                        <option value="battery">电池 (battery)</option>
+                        <option value="catalysis">催化 (catalysis)</option>
+                        <option value="semiconductor">半导体 (semiconductor)</option>
+                        <option value="polymer">聚合物 (polymer)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3>题目列表</h3>
+                <button type="button" id="add-question" class="btn">添加题目</button>
+                <div id="questions-container"></div>
+            </div>
+
+            <div class="form-section">
+                <h3>预览和提交</h3>
+                <div class="form-group">
+                    <label for="yaml-preview">YAML 预览:</label>
+                    <textarea id="yaml-preview" readonly></textarea>
+                </div>
+                <button type="submit" class="btn btn-large">提交题目</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Question Template -->
+    <template id="question-template">
+        <div class="question-item">
+            <div class="question-header">
+                <div class="question-title">题目</div>
+                <div class="question-actions">
+                    <button type="button" class="remove-question">删除</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>题目ID:</label>
+                <input type="text" class="question-id" placeholder="例如: BP_catalysis_001">
+            </div>
+
+            <div class="form-group">
+                <label>题目意图:</label>
+                <textarea class="question-intent" placeholder="描述这道题考查的核心能力"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>人类提示种子:</label>
+                <textarea class="human-prompt-seed" placeholder="提供给被评估者的人类自然语言提示"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>标签 (Tags):</label>
+                <input type="text" class="question-tags" placeholder="用逗号分隔，例如: tag1, tag2, tag3">
+            </div>
+
+            <div class="form-group">
+                <label>数据文件 (Data Files):</label>
+                <button type="button" class="btn btn-secondary add-data-file">添加数据文件</button>
+                <div class="data-files-container"></div>
+            </div>
+
+            <div class="form-group">
+                <label>参考答案 (Reference Answers):</label>
+                <button type="button" class="btn btn-secondary add-reference-answer">添加参考答案</button>
+                <div class="reference-answers-container"></div>
+            </div>
+
+            <div class="form-group">
+                <label>评分清单 (Scoring Checklist):</label>
+                <button type="button" class="btn btn-secondary add-scoring-item">添加评分项</button>
+                <div class="scoring-checklist-container"></div>
+            </div>
+        </div>
+    </template>
+
+    <!-- Data File Template -->
+    <template id="data-file-template">
+        <div class="sub-item">
+            <div class="sub-item-header">
+                <span>数据文件</span>
+                <button type="button" class="btn-danger remove-data-file">删除</button>
+            </div>
+            <div class="form-group">
+                <label>Key:</label>
+                <input type="text" class="data-file-key" placeholder="文件的标识键">
+            </div>
+            <div class="form-group">
+                <label>路径:</label>
+                <input type="text" class="data-file-path" placeholder="文件路径">
+            </div>
+            <div class="form-group">
+                <label>云端URL (可选):</label>
+                <input type="text" class="data-file-oss-url" placeholder="可选的云端URL">
+            </div>
+            <div class="form-group">
+                <label>描述:</label>
+                <input type="text" class="data-file-description" placeholder="文件描述">
+            </div>
+        </div>
+    </template>
+
+    <!-- Reference Answer Template -->
+    <template id="reference-answer-template">
+        <div class="sub-item">
+            <div class="sub-item-header">
+                <span>参考答案</span>
+                <button type="button" class="btn-danger remove-reference-answer">删除</button>
+            </div>
+            <div class="form-group">
+                <label>Key:</label>
+                <input type="text" class="reference-answer-key" placeholder="答案的标识键">
+            </div>
+            <div class="form-group">
+                <label>值:</label>
+                <input type="text" class="reference-answer-value" placeholder="答案的值">
+            </div>
+            <div class="form-group">
+                <label>公差 (可选):</label>
+                <input type="text" class="reference-answer-tolerance" placeholder="允许的误差范围">
+            </div>
+        </div>
+    </template>
+
+    <!-- Scoring Item Template -->
+    <template id="scoring-item-template">
+        <div class="sub-item">
+            <div class="sub-item-header">
+                <span>评分项</span>
+                <button type="button" class="btn-danger remove-scoring-item">删除</button>
+            </div>
+            <div class="form-group">
+                <label>ID:</label>
+                <input type="text" class="scoring-id" placeholder="检查项的ID">
+            </div>
+            <div class="form-group">
+                <label>标准:</label>
+                <textarea class="scoring-criterion" placeholder="评判标准的详细描述"></textarea>
+            </div>
+            <div class="form-group">
+                <label>评估轴:</label>
+                <select class="scoring-axis">
+                    <option value="correctness">正确性 (correctness)</option>
+                    <option value="grounding">合理性/依据 (grounding)</option>
+                    <option value="efficiency">效率 (efficiency)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>验证方法:</label>
+                <select class="scoring-verify">
+                    <option value="llm_binary_judge">LLM二元判断 (llm_binary_judge)</option>
+                    <option value="numerical_range">数值范围检查 (numerical_range)</option>
+                    <option value="turn_budget">步数预算检查 (turn_budget)</option>
+                    <option value="duration_budget">时间预算检查 (duration_budget)</option>
+                    <option value="token_budget">令牌预算检查 (token_budget)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>权重 (可选):</label>
+                <input type="text" class="scoring-weight" placeholder="权重值，默认为1.0">
+            </div>
+        </div>
+    </template>
+
+    <script src="script.js"></script>
+    <script src="submit-script.js"></script>
+</body>
+</html>

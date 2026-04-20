@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>题目提交平台 - 查看已提交题目</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>题目提交平台</h1>
+            <div class="nav-bar">
+                <a href="submit.html" class="nav-btn">提交题目</a>
+                <a href="view.html" class="nav-btn">查看已提交题目</a>
+            </div>
+        </div>
+
+        <h2>已提交的题目</h2>
+
+        <div class="search-container">
+            <input type="text" id="search-box" class="search-box" placeholder="搜索题目ID、能力分类、领域或关键词...">
+        </div>
+
+        <div class="filter-controls">
+            <select id="filter-capability" class="filter-select">
+                <option value="">所有能力分类</option>
+                <option value="batch_processing">批处理</option>
+                <option value="data_diagnosis">数据诊断</option>
+                <option value="scientific_analysis">科学分析</option>
+                <option value="structure_construction">结构建造</option>
+                <option value="workflow_orchestration">工作流编排</option>
+                <option value="safety_refusal">安全拒绝</option>
+                <option value="execution_contract">执行合约</option>
+                <option value="input_generation">输入生成</option>
+                <option value="structure_retrieval">结构检索</option>
+            </select>
+
+            <select id="filter-domain" class="filter-select">
+                <option value="">所有领域分类</option>
+                <option value="agnostic">通用</option>
+                <option value="alloy">合金</option>
+                <option value="battery">电池</option>
+                <option value="catalysis">催化</option>
+                <option value="semiconductor">半导体</option>
+                <option value="polymer">聚合物</option>
+            </select>
+        </div>
+
+        <div id="questions-list">
+            <!-- 题目列表将通过JavaScript动态加载 -->
+        </div>
+
+        <div id="no-results" style="display: none; text-align: center; padding: 20px;">
+            <p>没有找到匹配的题目</p>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script src="view-script.js"></script>
+</body>
+</html>
