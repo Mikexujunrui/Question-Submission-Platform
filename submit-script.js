@@ -231,7 +231,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // 提交题目
-    function submitQuestions() {
+    async function submitQuestions() {
         const formData = collectFormData();
 
         // 验证必要字段
@@ -262,33 +262,34 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
 
+        // 确保数据库已准备好，稍作延时以确保初始化完成
+        if (!window.db) {
+            console.log("等待数据库初始化...");
+            await new Promise(resolve => setTimeout(resolve, 200));
+        }
+
         // 生成YAML内容
         const yamlContent = toYAML(formData);
 
         // 保存到本地存储（模拟保存到"提交题库"文件夹）
-        const saveSuccess = saveQuestionsToFile(formData);
+        let saveSuccess;
+        try {
+            saveSuccess = await saveQuestionsToFile(formData);
+        } catch (error) {
+            console.error("保存失败:", error);
+            saveSuccess = false;
+        }
+
         if (!saveSuccess) {
             alert('保存题目时出现错误，请重试');
             return;
         }
 
-        // 创建Blob对象
-        const blob = new Blob([yamlContent], { type: 'application/yaml' });
+        // 为确保数据写入完成，添加一点延迟
+        await new Promise(resolve => setTimeout(resolve, 100));
 
-        // 生成文件名
-        const fileName = `${formData.capability}_${formData.domain}_${Date.now()}.yaml`;
-
-        // 创建下载链接
-        const downloadLink = document.createElement('a');
-        downloadLink.href = URL.createObjectURL(blob);
-        downloadLink.download = fileName;
-
-        // 触发下载
-        document.body.appendChild(downloadLink);
-        downloadLink.click();
-        document.body.removeChild(downloadLink);
-
-        alert(`题目已成功提交！YAML文件 "${fileName}" 已经下载，并已保存到提交题库中。`);
+        // 提示用户文件已保存到本地存储
+        alert(`题目已成功提交并自动保存到本地数据库！您可以在"已保存文件"页面查看和管理您的题目。`);
 
         // 重置表单
         questionsContainer.innerHTML = '';

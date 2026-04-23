@@ -1,0 +1,182 @@
+{
+  "version": "MATVER题库备份文件 v1.0",
+  "exportedAt": "2026-04-22T04:01:29.539Z",
+  "totalFiles": 7,
+  "files": [
+    {
+      "id": 1,
+      "filename": "scientific_analysis_semiconductor_1776829141372.yaml",
+      "timestamp": 1776829141372,
+      "data": {
+        "version": "v5",
+        "capability": "scientific_analysis",
+        "domain": "semiconductor",
+        "questions": [
+          {
+            "id": "1",
+            "capability": "scientific_analysis",
+            "domain": "semiconductor",
+            "intent": "123",
+            "human_prompt_seed": "111",
+            "tags": [
+              "1"
+            ],
+            "data_files": [],
+            "reference_answers": [],
+            "scoring_checklist": []
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "filename": "input_generation_battery_1776829454636.yaml",
+      "timestamp": 1776829454636,
+      "data": {
+        "version": "v5",
+        "capability": "input_generation",
+        "domain": "battery",
+        "questions": [
+          {
+            "id": "2",
+            "capability": "input_generation",
+            "domain": "battery",
+            "intent": "111",
+            "human_prompt_seed": "123",
+            "tags": [
+              "123"
+            ],
+            "data_files": [],
+            "reference_answers": [],
+            "scoring_checklist": []
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "filename": "input_generation_battery_1776829477342.yaml",
+      "timestamp": 1776829477342,
+      "data": {
+        "version": "v5",
+        "capability": "input_generation",
+        "domain": "battery",
+        "questions": [
+          {
+            "id": "222",
+            "capability": "input_generation",
+            "domain": "battery",
+            "intent": "222",
+            "human_prompt_seed": "222",
+            "tags": [
+              "222"
+            ],
+            "data_files": [],
+            "reference_answers": [],
+            "scoring_checklist": []
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "filename": "batch_processing_alloy_1776829688542.yaml",
+      "timestamp": 1776829688542,
+      "data": {
+        "version": "v5",
+        "capability": "batch_processing",
+        "domain": "alloy",
+        "questions": [
+          {
+            "id": "1",
+            "capability": "batch_processing",
+            "domain": "alloy",
+            "intent": "123",
+            "human_prompt_seed": "456",
+            "tags": [
+              "1111"
+            ],
+            "data_files": [],
+            "reference_answers": [],
+            "scoring_checklist": []
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "filename": "execution_contract_alloy_1776829748689.yaml",
+      "timestamp": 1776829748689,
+      "data": {
+        "version": "v5",
+        "capability": "execution_contract",
+        "domain": "alloy",
+        "questions": [
+          {
+            "id": "1",
+            "capability": "execution_contract",
+            "domain": "alloy",
+            "intent": "123",
+            "human_prompt_seed": "111",
+            "tags": [
+              "1"
+            ],
+            "data_files": [],
+            "reference_answers": [],
+            "scoring_checklist": []
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "filename": "input_generation_catalysis_1776829988359.yaml",
+      "timestamp": 1776829988359,
+      "data": {
+        "version": "v5",
+        "capability": "input_generation",
+        "domain": "catalysis",
+        "questions": [
+          {
+            "id": "1",
+            "capability": "input_generation",
+            "domain": "catalysis",
+            "intent": "111",
+            "human_prompt_seed": "111",
+            "tags": [
+              "1"
+            ],
+            "data_files": [],
+            "reference_answers": [],
+            "scoring_checklist": []
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "filename": "data_diagnosis_agnostic_1776830025806.yaml",
+      "timestamp": 1776830025806,
+      "data": {
+        "version": "v5",
+        "capability": "data_diagnosis",
+        "domain": "agnostic",
+        "questions": [
+          {
+            "id": "1",
+            "capability": "data_diagnosis",
+            "domain": "agnostic",
+            "intent": "2",
+            "human_prompt_seed": "3",
+            "tags": [
+              "5"
+            ],
+            "data_files": [],
+            "reference_answers": [],
+            "scoring_checklist": []
+          }
+        ]
+      }
+    }
+  ]
+}

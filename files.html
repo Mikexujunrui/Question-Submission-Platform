@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>题目提交平台 - 已保存的文件</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>题目提交平台</h1>
+            <div class="nav-bar">
+                <a href="submit.html" class="nav-btn">提交题目</a>
+                <a href="view.html" class="nav-btn">查看已提交题目</a>
+                <a href="files.html" class="nav-btn">已保存文件</a>
+                <a href="ranking.html" class="nav-btn">AI代理排名(传统)</a>
+                <a href="ranking-tech.html" class="nav-btn">AI代理排名(科技)</a>
+            </div>
+        </div>
+
+        <h2>已保存的题目文件</h2>
+
+        <div class="search-container">
+            <input type="text" id="search-box" class="search-box" placeholder="搜索文件名或提交时间...">
+        </div>
+
+        <div class="filter-controls">
+            <select id="filter-capability" class="filter-select">
+                <option value="">所有能力分类</option>
+                <option value="batch_processing">批处理</option>
+                <option value="data_diagnosis">数据诊断</option>
+                <option value="scientific_analysis">科学分析</option>
+                <option value="structure_construction">结构建造</option>
+                <option value="workflow_orchestration">工作流编排</option>
+                <option value="safety_refusal">安全拒绝</option>
+                <option value="execution_contract">执行合约</option>
+                <option value="input_generation">输入生成</option>
+                <option value="structure_retrieval">结构检索</option>
+            </select>
+
+            <select id="filter-domain" class="filter-select">
+                <option value="">所有领域分类</option>
+                <option value="agnostic">通用</option>
+                <option value="alloy">合金</option>
+                <option value="battery">电池</option>
+                <option value="catalysis">催化</option>
+                <option value="semiconductor">半导体</option>
+                <option value="polymer">聚合物</option>
+            </select>
+
+            <!-- 添加导出/导入功能 -->
+            <div class="export-import-controls">
+                <button id="export-all-btn" class="btn btn-secondary">导出全部题库</button>
+                <label for="import-file" class="btn btn-secondary" style="display: inline-block; cursor: pointer;">导入题库</label>
+                <input type="file" id="import-file" accept=".json,.yaml,.yml" style="display: none;">
+            </div>
+        </div>
+
+        <div id="files-list">
+            <div style="text-align: center; padding: 20px;" id="loading-message">正在加载文件列表...</div>
+        </div>
+
+        <div id="no-results" style="display: none; text-align: center; padding: 20px;">
+            <p>没有找到匹配的文件</p>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchBox = document.getElementById('search-box');
+            const filterCapability = document.getElementById('filter-capability');
+            const filterDomain = document.getElementById('filter-domain');
+            const filesList = document.getElementById('files-list');
+            const noResults = document.getElementById('no-results');
+            const loadingMessage = document.getElementById('loading-message');
+
+            // 初始化页面
+            loadAndDisplayFiles();
+
+            // 添加事件监听器
+            searchBox.addEventListener('input', filterFiles);
+            filterCapability.addEventListener('change', filterFiles);
+            filterDomain.addEventListener('change', filterFiles);
+
+            // 获取导出/导入按钮元素
+            const exportAllBtn = document.getElementById('export-all-btn');
+            const importFileInput = document.getElementById('import-file');
+
+            // 添加导出所有题库事件监听器
+            exportAllBtn.addEventListener('click', exportAllQuestions);
+
+            // 添加导入题库事件监听器
+            importFileInput.addEventListener('change', handleImportFile);
+
+            // 加载并显示文件
+            async function loadAndDisplayFiles() {
+                try {
+                    const files = await getSubmittedFiles();
+                    loadingMessage.style.display = 'none';
+                    displayFiles(files);
+                } catch (error) {
+                    console.error('加载文件列表失败:', error);
+                    loadingMessage.textContent = '加载文件列表失败，请刷新页面重试。';
+                    loadingMessage.style.color = '#e74c3c';
+                }
+            }
+
+            // 显示文件列表
+            function displayFiles(files) {
+                filesList.innerHTML = '';
+
+                if (files.length === 0) {
+                    const emptyMessage = document.createElement('div');
+                    emptyMessage.style.textAlign = 'center';
+                    emptyMessage.style.padding = '20px';
+                    emptyMessage.textContent = '暂无已保存的题目文件，请先提交题目。';
+                    filesList.appendChild(emptyMessage);
+                    noResults.style.display = 'none';
+                    return;
+                }
+
+                // 按提交时间倒序排列
+                const sortedFiles = [...files].sort((a, b) => b.timestamp - a.timestamp);
+
+                sortedFiles.forEach(file => {
+                    const fileCard = document.createElement('div');
+                    fileCard.className = 'question-card';
+
+                    const fileInfo = document.createElement('div');
+                    fileInfo.className = 'question-id';
+
+                    const formattedDate = new Date(file.timestamp).toLocaleString('zh-CN');
+                    fileInfo.innerHTML = `
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div>
+                                <strong>文件名:</strong> ${file.filename}<br>
+                                <small style="color: #666;">提交时间: ${formattedDate}</small>
+                            </div>
+                            <div>
+                                <button class="btn btn-secondary" onclick="downloadFile(${file.id})" style="margin-left: 10px;">下载</button>
+                                <button class="btn btn-danger" onclick="deleteFile(${file.id})" style="margin-left: 5px;">删除</button>
+                            </div>
+                        </div>
+                    `;
+
+                    fileCard.appendChild(fileInfo);
+
+                    // 如果文件有具体内容，显示展开选项
+                    if (file.data) {
+                        const expandBtn = document.createElement('button');
+                        expandBtn.className = 'btn btn-secondary';
+                        expandBtn.textContent = '查看内容预览';
+                        expandBtn.style.marginTop = '10px';
+
+                        expandBtn.addEventListener('click', function() {
+                            const previewDiv = document.createElement('div');
+                            previewDiv.className = 'question-content';
+
+                            try {
+                                previewDiv.textContent = toYAML(file.data);
+                            } catch (e) {
+                                previewDiv.textContent = '内容预览不可用';
+                            }
+
+                            // 切换显示状态
+                            if (previewDiv.parentNode) {
+                                previewDiv.remove();
+                                expandBtn.textContent = '查看内容预览';
+                            } else {
+                                // 关闭其他已展开的内容
+                                const existingPreview = fileCard.querySelector('.question-content');
+                                if (existingPreview) {
+                                    existingPreview.remove();
+                                } else {
+                                    fileCard.appendChild(previewDiv);
+                                    expandBtn.textContent = '隐藏内容预览';
+                                }
+                            }
+                        });
+
+                        fileCard.appendChild(expandBtn);
+                    }
+
+                    filesList.appendChild(fileCard);
+                });
+
+                // 如果没有文件，显示无结果消息
+                if (files.length === 0) {
+                    noResults.style.display = 'block';
+                } else {
+                    noResults.style.display = 'none';
+                }
+            }
+
+            // 过滤文件
+            async function filterFiles() {
+                const searchTerm = searchBox.value.toLowerCase();
+                const selectedCapability = filterCapability.value;
+                const selectedDomain = filterDomain.value;
+
+                try {
+                    const allFiles = await getSubmittedFiles();
+
+                    const filteredFiles = allFiles.filter(file => {
+                        const matchesSearch =
+                            !searchTerm ||
+                            file.filename.toLowerCase().includes(searchTerm) ||
+                            new Date(file.timestamp).toLocaleString().toLowerCase().includes(searchTerm);
+
+                        // 尝试从文件数据中提取能力分类和领域分类
+                        const capability = file.data?.capability;
+                        const domain = file.data?.domain;
+
+                        const matchesCapability = !selectedCapability || capability === selectedCapability;
+                        const matchesDomain = !selectedDomain || domain === selectedDomain;
+
+                        return matchesSearch && matchesCapability && matchesDomain;
+                    });
+
+                    displayFiles(filteredFiles);
+                } catch (error) {
+                    console.error('过滤文件失败:', error);
+                }
+            }
+
+            // 下载文件
+            window.downloadFile = async function(fileId) {
+                try {
+                    const files = await getSubmittedFiles();
+                    const file = files.find(f => f.id == fileId);
+
+                    if (file && file.data) {
+                        // 使用文件数据生成YAML内容
+                        const yamlContent = toYAML(file.data);
+                        const blob = new Blob([yamlContent], { type: 'application/yaml' });
+
+                        // 创建下载链接
+                        const downloadLink = document.createElement('a');
+                        downloadLink.href = URL.createObjectURL(blob);
+                        downloadLink.download = file.filename;
+
+                        // 触发下载
+                        document.body.appendChild(downloadLink);
+                        downloadLink.click();
+                        document.body.removeChild(downloadLink);
+
+                        alert(`文件 "${file.filename}" 下载成功！`);
+                    } else {
+                        alert('找不到指定的文件');
+                    }
+                } catch (error) {
+                    console.error('下载文件失败:', error);
+                    alert('下载文件失败');
+                }
+            };
+
+            // 删除文件
+            window.deleteFile = async function(fileId) {
+                if (!confirm('确定要删除这个文件吗？此操作不可撤销。')) {
+                    return;
+                }
+
+                try {
+                    if (window.db) {
+                        // 使用IndexedDB删除
+                        const transaction = window.db.transaction(['submittedQuestions'], 'readwrite');
+                        const objectStore = transaction.objectStore('submittedQuestions');
+                        const request = objectStore.delete(Number(fileId));
+
+                        request.onsuccess = () => {
+                            alert('文件删除成功');
+                            loadAndDisplayFiles(); // 重新加载文件列表
+                        };
+
+                        request.onerror = () => {
+                            console.error('删除文件失败:', request.error);
+                            alert('删除文件失败');
+                        };
+                    } else {
+                        // 使用localStorage删除
+                        let existingData = JSON.parse(localStorage.getItem('submittedQuestions') || '[]');
+                        existingData = existingData.filter(item => item.id != fileId);
+                        localStorage.setItem('submittedQuestions', JSON.stringify(existingData));
+
+                        alert('文件删除成功');
+                        loadAndDisplayFiles(); // 重新加载文件列表
+                    }
+                } catch (error) {
+                    console.error('删除文件失败:', error);
+                    alert('删除文件失败');
+                }
+            };
+
+            // 定期刷新数据
+            setInterval(async () => {
+                const currentCount = filesList.children.length;
+                // 等待确保任何待处理的数据库操作完成
+                await new Promise(resolve => setTimeout(resolve, 100));
+                getSubmittedFiles().then(newFiles => {
+                    if (newFiles.length !== currentCount) {
+                        loadAndDisplayFiles(); // 重新加载数据
+                    }
+                });
+            }, 60000); // 每分钟检查一次
+
+            // 导出所有题目数据
+            async function exportAllQuestions() {
+                try {
+                    // 获取所有已提交的题目数据
+                    const allFiles = await getSubmittedFiles();
+
+                    // 准备导出数据
+                    const exportData = {
+                        version: "MATVER题库备份文件 v1.0",
+                        exportedAt: new Date().toISOString(),
+                        totalFiles: allFiles.length,
+                        files: allFiles
+                    };
+
+                    // 将数据转换为JSON字符串
+                    const jsonString = JSON.stringify(exportData, null, 2);
+
+                    // 创建Blob对象
+                    const blob = new Blob([jsonString], { type: 'application/json' });
+
+                    // 生成文件名
+                    const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+                    const filename = `matver_question_backup_${timestamp}.json`;
+
+                    // 创建下载链接
+                    const downloadLink = document.createElement('a');
+                    downloadLink.href = URL.createObjectURL(blob);
+                    downloadLink.download = filename;
+
+                    // 触发下载
+                    document.body.appendChild(downloadLink);
+                    downloadLink.click();
+                    document.body.removeChild(downloadLink);
+
+                    alert(`题库导出成功！共导出 ${allFiles.length} 个文件。`);
+                } catch (error) {
+                    console.error('导出题库失败:', error);
+                    alert('导出题库失败，请重试。');
+                }
+            }
+
+            // 处理导入文件
+            async function handleImportFile(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                // 检查文件类型
+                const fileExtension = file.name.split('.').pop().toLowerCase();
+                if (fileExtension !== 'json') {
+                    alert('请上传JSON格式的备份文件');
+                    return;
+                }
+
+                try {
+                    // 读取文件内容
+                    const fileContent = await readFileAsText(file);
+                    const importData = JSON.parse(fileContent);
+
+                    // 验证数据格式
+                    if (!importData.files || !Array.isArray(importData.files)) {
+                        alert('无效的备份文件格式');
+                        return;
+                    }
+
+                    // 询问用户是否确认导入
+                    const confirmImport = confirm(`确定要导入 ${importData.files.length} 个文件吗？\n注意：这可能会覆盖现有的相同ID的文件。`);
+                    if (!confirmImport) {
+                        return;
+                    }
+
+                    // 获取当前数据库中的文件列表，避免重复导入
+                    const currentFiles = await getSubmittedFiles();
+                    const currentFileIds = new Set(currentFiles.map(file => file.id));
+
+                    // 统计导入结果
+                    let importedCount = 0;
+                    let skippedCount = 0;
+
+                    // 导入每个文件到数据库
+                    for (const fileData of importData.files) {
+                        // 如果文件ID已存在，则跳过（避免重复）
+                        if (currentFileIds.has(fileData.id)) {
+                            skippedCount++;
+                            continue;
+                        }
+
+                        try {
+                            // 如果数据库存在，则直接添加到IndexedDB
+                            if (window.db) {
+                                const transaction = window.db.transaction(['submittedQuestions'], 'readwrite');
+                                const objectStore = transaction.objectStore('submittedQuestions');
+
+                                // 使用相同的结构存储数据
+                                const submission = {
+                                    timestamp: fileData.timestamp || Date.now(),
+                                    filename: fileData.filename || `imported_${Date.now()}.yaml`,
+                                    data: fileData.data,
+                                    yamlContent: fileData.yamlContent || (fileData.data ? toYAML(fileData.data) : '')
+                                };
+
+                                const request = objectStore.add(submission);
+
+                                await new Promise((resolve, reject) => {
+                                    request.onsuccess = () => {
+                                        importedCount++;
+                                        resolve();
+                                    };
+
+                                    request.onerror = () => {
+                                        console.error('导入单个文件失败:', request.error);
+                                        reject(request.error);
+                                    };
+                                });
+                            } else {
+                                // 如果数据库不存在，添加到localStorage
+                                let existingData = JSON.parse(localStorage.getItem('submittedQuestions') || '[]');
+                                existingData.push(fileData);
+                                localStorage.setItem('submittedQuestions', JSON.stringify(existingData));
+                                importedCount++;
+                            }
+                        } catch (err) {
+                            console.error('导入单个文件时出错:', err);
+                            skippedCount++;
+                        }
+                    }
+
+                    // 显示导入结果
+                    alert(`导入完成！\n成功导入: ${importedCount} 个文件\n跳过重复: ${skippedCount} 个文件`);
+
+                    // 重新加载文件列表
+                    loadAndDisplayFiles();
+
+                    // 清空文件输入框
+                    event.target.value = '';
+                } catch (error) {
+                    console.error('导入题库失败:', error);
+                    alert('导入题库失败，文件格式可能不正确。');
+
+                    // 清空文件输入框
+                    event.target.value = '';
+                }
+            }
+
+            // 辅助函数：读取文件内容
+            function readFileAsText(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(reader.error);
+                    reader.readAsText(file);
+                });
+            }
+        });
+    </script>
+</body>
+</html>

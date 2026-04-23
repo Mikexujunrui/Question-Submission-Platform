@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MATVER 题库 - AI代理排行榜 | 科技版</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --neon-blue: #00ffff;
+            --neon-purple: #8a2be2;
+            --neon-green: #39ff14;
+            --dark-bg: #0a0a12;
+            --panel-bg: rgba(20, 20, 35, 0.8);
+            --grid-line: rgba(0, 255, 255, 0.1);
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0c0;
+            --success: #00cc66;
+            --warning: #ffaa00;
+            --danger: #ff4444;
+        }
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--dark-bg);
+            color: var(--text-primary);
+            min-height: 100vh;
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(138, 43, 226, 0.1) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(0, 255, 255, 0.1) 0%, transparent 20%),
+                linear-gradient(to bottom, var(--dark-bg), #000000);
+            overflow-x: hidden;
+        }
+
+        .cyber-header {
+            background: linear-gradient(90deg, var(--dark-bg), var(--neon-purple), var(--dark-bg));
+            padding: 1rem 2rem;
+            border-bottom: 2px solid var(--neon-blue);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cyber-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg,
+                transparent,
+                rgba(0, 255, 255, 0.1),
+                transparent);
+            animation: scan 3s linear infinite;
+        }
+
+        @keyframes scan {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+        }
+
+        .cyber-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 900;
+            background: linear-gradient(45deg, var(--neon-blue), var(--neon-purple), var(--neon-green));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+            margin: 0;
+            letter-spacing: 2px;
+        }
+
+        .cyber-subtitle {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+        }
+
+        .nav-bar {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 20px;
+            background: rgba(10, 10, 20, 0.8);
+            border-bottom: 1px solid var(--grid-line);
+        }
+
+        .nav-btn {
+            padding: 10px 20px;
+            background: linear-gradient(45deg, var(--neon-purple), var(--neon-blue));
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .nav-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(138, 43, 226, 0.4);
+        }
+
+        .dashboard-container {
+            max-width: 1400px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--grid-line);
+            border-radius: 8px;
+            padding: 1.5rem;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(45deg, var(--neon-blue), var(--neon-purple), var(--neon-green));
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            border-radius: 10px;
+        }
+
+        .stat-card:hover::before {
+            opacity: 0.3;
+        }
+
+        .stat-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(45deg, var(--neon-blue), var(--neon-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin: 0;
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+        }
+
+        .visualization-section {
+            background: var(--panel-bg);
+            border: 1px solid var(--grid-line);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--grid-line);
+        }
+
+        .section-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(45deg, var(--neon-blue), var(--neon-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin: 0;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+            height: 500px;
+        }
+
+        .chart-container {
+            background: rgba(10, 10, 20, 0.5);
+            border-radius: 8px;
+            padding: 1rem;
+            border: 1px solid var(--grid-line);
+        }
+
+        .radar-container {
+            background: rgba(10, 10, 20, 0.5);
+            border-radius: 8px;
+            padding: 1rem;
+            border: 1px solid var(--grid-line);
+        }
+
+        .leaderboard-table {
+            background: var(--panel-bg);
+            border: 1px solid var(--grid-line);
+            border-radius: 12px;
+            padding: 1.5rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: rgba(138, 43, 226, 0.2);
+            padding: 1rem;
+            text-align: left;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 600;
+            color: var(--neon-blue);
+            border-bottom: 2px solid var(--grid-line);
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--grid-line);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: rgba(20, 20, 35, 0.5);
+        }
+
+        tr:hover {
+            background: rgba(138, 43, 226, 0.1);
+            border-left: 3px solid var(--neon-purple);
+        }
+
+        .agent-cell {
+            font-weight: 700;
+            color: var(--neon-green);
+        }
+
+        .score-cell {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            color: var(--neon-blue);
+        }
+
+        .high-score {
+            color: var(--neon-green);
+            text-shadow: 0 0 10px var(--neon-green);
+        }
+
+        .cyber-button {
+            background: linear-gradient(45deg, var(--neon-purple), var(--neon-blue));
+            border: none;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .cyber-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(138, 43, 226, 0.4);
+        }
+
+        .glitch-effect {
+            position: relative;
+        }
+
+        .glitch-effect::before,
+        .glitch-effect::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .glitch-effect::before {
+            left: 2px;
+            text-shadow: -2px 0 var(--neon-red);
+            clip: rect(44px, 450px, 56px, 0);
+            animation: glitch-anim 5s infinite linear alternate-reverse;
+        }
+
+        .glitch-effect::after {
+            left: -2px;
+            text-shadow: -2px 0 var(--neon-blue);
+            clip: rect(44px, 450px, 56px, 0);
+            animation: glitch-anim2 5s infinite linear alternate-reverse;
+        }
+
+        @keyframes glitch-anim {
+            0% { clip: rect(42px, 9999px, 44px, 0); }
+            5% { clip: rect(12px, 9999px, 59px, 0); }
+            10% { clip: rect(48px, 9999px, 29px, 0); }
+            15% { clip: rect(42px, 9999px, 73px, 0); }
+            20% { clip: rect(63px, 9999px, 27px, 0); }
+            25% { clip: rect(34px, 9999px, 55px, 0); }
+            30% { clip: rect(86px, 9999px, 73px, 0); }
+            35% { clip: rect(20px, 9999px, 20px, 0); }
+            40% { clip: rect(26px, 9999px, 60px, 0); }
+            45% { clip: rect(25px, 9999px, 66px, 0); }
+            50% { clip: rect(57px, 9999px, 98px, 0); }
+            55% { clip: rect(5px, 9999px, 46px, 0); }
+            60% { clip: rect(82px, 9999px, 31px, 0); }
+            65% { clip: rect(54px, 9999px, 27px, 0); }
+            70% { clip: rect(28px, 9999px, 99px, 0); }
+            75% { clip: rect(45px, 9999px, 69px, 0); }
+            80% { clip: rect(23px, 9999px, 85px, 0); }
+            85% { clip: rect(1px, 9999px, 83px, 0); }
+            90% { clip: rect(72px, 9999px, 11px, 0); }
+            95% { clip: rect(60px, 9999px, 89px, 0); }
+            100% { clip: rect(52px, 9999px, 74px, 0); }
+        }
+
+        @keyframes glitch-anim2 {
+            0% { clip: rect(65px, 9999px, 100px, 0); }
+            5% { clip: rect(52px, 9999px, 74px, 0); }
+            10% { clip: rect(79px, 9999px, 85px, 0); }
+            15% { clip: rect(75px, 9999px, 5px, 0); }
+            20% { clip: rect(67px, 9999px, 61px, 0); }
+            25% { clip: rect(14px, 9999px, 79px, 0); }
+            30% { clip: rect(1px, 9999px, 66px, 0); }
+            35% { clip: rect(86px, 9999px, 30px, 0); }
+            40% { clip: rect(23px, 9999px, 98px, 0); }
+            45% { clip: rect(85px, 9999px, 72px, 0); }
+            50% { clip: rect(71px, 9999px, 75px, 0); }
+            55% { clip: rect(2px, 9999px, 48px, 0); }
+            60% { clip: rect(30px, 9999px, 16px, 0); }
+            65% { clip: rect(59px, 9999px, 50px, 0); }
+            70% { clip: rect(41px, 9999px, 62px, 0); }
+            75% { clip: rect(2px, 9999px, 82px, 0); }
+            80% { clip: rect(47px, 9999px, 73px, 0); }
+            85% { clip: rect(3px, 9999px, 27px, 0); }
+            90% { clip: rect(26px, 9999px, 55px, 0); }
+            95% { clip: rect(42px, 9999px, 97px, 0); }
+            100% { clip: rect(38px, 9999px, 49px, 0); }
+        }
+
+        .floating-element {
+            position: fixed;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            color: var(--neon-blue);
+            opacity: 0.3;
+            z-index: -1;
+            animation: float 15s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(180deg); }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(0, 255, 255, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(0, 255, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 255, 255, 0); }
+        }
+
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+
+            .cyber-title {
+                font-size: 1.5rem;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-bar {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Floating cyber elements -->
+    <div class="floating-element" style="top: 10%; left: 5%;">DATA</div>
+    <div class="floating-element" style="top: 20%; right: 10%; animation-delay: -5s;">ANALYTICS</div>
+    <div class="floating-element" style="bottom: 15%; left: 15%; animation-delay: -10s;">RANK</div>
+    <div class="floating-element" style="bottom: 25%; right: 20%; animation-delay: -7s;">SCORE</div>
+
+    <!-- Navigation Bar -->
+    <div class="nav-bar">
+        <a href="submit.html" class="nav-btn">提交题目</a>
+        <a href="view.html" class="nav-btn">查看已提交题目</a>
+        <a href="files.html" class="nav-btn">已保存文件</a>
+        <a href="ranking.html" class="nav-btn">AI代理排名(传统)</a>
+        <a href="ranking-tech.html" class="nav-btn">AI代理排名(科技)</a>
+    </div>
+
+    <header class="cyber-header">
+        <div class="header-content">
+            <h1 class="cyber-title glitch-effect" data-text="MATVER RANKING SYSTEM">MATVER RANKING SYSTEM</h1>
+            <p class="cyber-subtitle">CYBERNETIC EVALUATION & ANALYTICS PLATFORM</p>
+        </div>
+    </header>
+
+    <div class="dashboard-container">
+        <div class="stats-grid">
+            <div class="stat-card pulse">
+                <h3 class="stat-value">0</h3>
+                <p class="stat-label">TOTAL QUESTIONS</p>
+            </div>
+            <div class="stat-card">
+                <h3 class="stat-value">0</h3>
+                <p class="stat-label">ACTIVE AGENTS</p>
+            </div>
+            <div class="stat-card">
+                <h3 class="stat-value">9</h3>
+                <p class="stat-label">CAPABILITY TYPES</p>
+            </div>
+            <div class="stat-card">
+                <h3 class="stat-value">6</h3>
+                <p class="stat-label">DOMAIN AREAS</p>
+            </div>
+        </div>
+
+        <section class="visualization-section">
+            <div class="section-header">
+                <h2 class="section-title">PERFORMANCE VISUALIZATION</h2>
+                <button class="cyber-button" onclick="refreshData()">REFRESH DATA</button>
+            </div>
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+                <div class="radar-container">
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section class="leaderboard-table">
+            <div class="section-header">
+                <h2 class="section-title">LEADERBOARD RANKINGS</h2>
+                <button class="cyber-button" onclick="simulateRankings()">SIMULATE</button>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>RANK</th>
+                            <th>AGENT NAME</th>
+                            <th>MODEL</th>
+                            <th>BATCH</th>
+                            <th>SCIENCE</th>
+                            <th>STRUCTURE</th>
+                            <th>WORKFLOW</th>
+                            <th>SAFETY</th>
+                            <th>TOTAL</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body">
+                        <tr>
+                            <td colspan="9" style="text-align: center; color: var(--text-secondary);">
+                                <em>NO DATA AVAILABLE - SIMULATE TO GENERATE RANKINGS</em>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Initialize charts
+        const performanceCtx = document.getElementById('performanceChart').getContext('2d');
+        const radarCtx = document.getElementById('radarChart').getContext('2d');
+
+        let performanceChart, radarChart;
+
+        function initCharts() {
+            // Performance Chart (Horizontal Bar)
+            performanceChart = new Chart(performanceCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Loading...', 'Please Wait...', 'Simulate Data'],
+                    datasets: [{
+                        label: 'Performance Score',
+                        data: [0, 0, 0],
+                        backgroundColor: [
+                            'rgba(138, 43, 226, 0.6)',
+                            'rgba(0, 255, 255, 0.6)',
+                            'rgba(57, 255, 20, 0.6)'
+                        ],
+                        borderColor: [
+                            'rgba(138, 43, 226, 1)',
+                            'rgba(0, 255, 255, 1)',
+                            'rgba(57, 255, 20, 1)'
+                        ],
+                        borderWidth: 1,
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(20, 20, 35, 0.9)',
+                            titleColor: '#00ffff',
+                            bodyColor: '#ffffff',
+                            borderColor: '#00ffff',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: {
+                                color: 'rgba(0, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#a0a0c0'
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: 'rgba(0, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#a0a0c0'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Radar Chart (Spider Web)
+            radarChart = new Chart(radarCtx, {
+                type: 'radar',
+                data: {
+                    labels: ['Batch Processing', 'Scientific Analysis', 'Structure Construction', 'Workflow Orchestration', 'Safety Compliance'],
+                    datasets: [{
+                        label: 'Average Performance',
+                        data: [0, 0, 0, 0, 0],
+                        backgroundColor: 'rgba(138, 43, 226, 0.2)',
+                        borderColor: 'rgba(138, 43, 226, 1)',
+                        pointBackgroundColor: 'rgba(0, 255, 255, 1)',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: 'rgba(138, 43, 226, 1)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(20, 20, 35, 0.9)',
+                            titleColor: '#00ffff',
+                            bodyColor: '#ffffff',
+                            borderColor: '#00ffff',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        r: {
+                            angleLines: {
+                                color: 'rgba(0, 255, 255, 0.2)'
+                            },
+                            grid: {
+                                color: 'rgba(0, 255, 255, 0.1)'
+                            },
+                            pointLabels: {
+                                color: '#a0a0c0',
+                                font: {
+                                    family: "'JetBrains Mono', monospace"
+                                }
+                            },
+                            ticks: {
+                                backdropColor: 'transparent',
+                                color: '#a0a0c0'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function simulateRankings() {
+            const agents = [
+                { name: 'CyberMind-X', model: 'NeuralNet-9000', scores: [95, 92, 88, 94, 87, 91] },
+                { name: 'QuantumBrain', model: 'AI-Core-Z', scores: [92, 89, 95, 88, 90, 89] },
+                { name: 'NeuroSync', model: 'Synapse-7', scores: [88, 95, 85, 92, 93, 90] },
+                { name: 'LogicForge', model: 'Reason-X', scores: [90, 87, 92, 85, 88, 88] },
+                { name: 'DataOracle', model: 'Query-Max', scores: [85, 90, 82, 89, 85, 87] }
+            ];
+
+            // Calculate total scores and sort
+            agents.forEach(agent => {
+                agent.total = agent.scores.reduce((sum, score) => sum + score, 0) / agent.scores.length;
+            });
+
+            agents.sort((a, b) => b.total - a.total);
+
+            // Update leaderboard table
+            const tbody = document.getElementById('leaderboard-body');
+            tbody.innerHTML = '';
+
+            agents.forEach((agent, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td class="agent-cell">${agent.name}</td>
+                    <td>${agent.model}</td>
+                    <td>${agent.scores[0]}</td>
+                    <td>${agent.scores[1]}</td>
+                    <td>${agent.scores[2]}</td>
+                    <td>${agent.scores[3]}</td>
+                    <td>${agent.scores[4]}</td>
+                    <td class="score-cell ${index === 0 ? 'high-score' : ''}">${agent.total.toFixed(1)}</td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            // Update charts with simulated data
+            const topAgents = agents.slice(0, 3).map(a => a.name);
+            const topScores = agents.slice(0, 3).map(a => a.total);
+
+            performanceChart.data.labels = topAgents;
+            performanceChart.data.datasets[0].data = topScores;
+            performanceChart.update();
+
+            // Update radar chart with average capabilities
+            const avgCapabilities = agents.reduce((acc, agent) => {
+                agent.scores.forEach((score, idx) => {
+                    acc[idx] = (acc[idx] || 0) + score;
+                });
+                return acc;
+            }, []).map(score => score / agents.length);
+
+            radarChart.data.datasets[0].data = avgCapabilities.slice(0, 5);
+            radarChart.update();
+        }
+
+        function refreshData() {
+            // Reset to initial state
+            performanceChart.data.labels = ['Loading...', 'Please Wait...', 'Simulate Data'];
+            performanceChart.data.datasets[0].data = [0, 0, 0];
+            performanceChart.update();
+
+            radarChart.data.datasets[0].data = [0, 0, 0, 0, 0];
+            radarChart.update();
+
+            document.getElementById('leaderboard-body').innerHTML = `
+                <tr>
+                    <td colspan="9" style="text-align: center; color: var(--text-secondary);">
+                        <em>NO DATA AVAILABLE - SIMULATE TO GENERATE RANKINGS</em>
+                    </td>
+                </tr>
+            `;
+        }
+
+        // Initialize everything when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            initCharts();
+
+            // Add some cyber effects
+            const cards = document.querySelectorAll('.stat-card');
+            cards.forEach((card, index) => {
+                card.style.animationDelay = `${index * 0.2}s`;
+            });
+        });
+    </script>
+</body>
+</html>

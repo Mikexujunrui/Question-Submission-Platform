@@ -21,10 +21,10 @@ document.addEventListener('DOMContentLoaded', function() {
         questionsList.innerHTML = '';
 
         // 获取所有已提交的题目
-        const allQuestions = loadQuestionsFromFolder();
-
-        // 显示所有题目
-        displayQuestions(allQuestions);
+        loadQuestionsFromFolder().then(allQuestions => {
+            // 显示所有题目
+            displayQuestions(allQuestions);
+        });
     }
 
     // 显示题目列表
@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         // 按照提交时间倒序排列
-        const sortedQuestions = [...questions].sort((a, b) => b.data.timestamp - a.data.timestamp);
+        const sortedQuestions = [...questions].sort((a, b) => (b.timestamp || b.data?.timestamp || 0) - (a.timestamp || a.data?.timestamp || 0));
 
         sortedQuestions.forEach((fileData, index) => {
             // 为每个文件创建容器
@@ -51,82 +51,105 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const fileHeader = document.createElement('div');
             fileHeader.className = 'question-id';
-            fileHeader.textContent = `文件: ${fileData.originalFileName} (提交时间: ${fileData.submittedTime})`;
+
+            // 确保正确访问文件信息
+            const fileName = fileData.originalFileName || fileData.filename || `${fileData.capability || 'unknown'}_${fileData.domain || 'unknown'}_${Date.now()}.yaml`;
+            const submittedTime = fileData.submittedTime || new Date(fileData.timestamp || Date.now()).toLocaleString('zh-CN');
+
+            fileHeader.textContent = `文件: ${fileName} (提交时间: ${submittedTime})`;
             fileCard.appendChild(fileHeader);
 
-            // 为文件中的每个题目创建卡片
-            fileData.data.questions.forEach((question, qIndex) => {
-                const questionCard = document.createElement('div');
-                questionCard.className = 'question-card';
+            // 正确处理题目数据
+            const questionsToDisplay = fileData.questions || (fileData.data ? fileData.data.questions : []);
 
-                const questionId = document.createElement('div');
-                questionId.className = 'question-id';
-                questionId.textContent = `题目 ${qIndex + 1}: ${question.id}`;
-                questionCard.appendChild(questionId);
+            if (!questionsToDisplay || questionsToDisplay.length === 0) {
+                const noQuestionsMsg = document.createElement('div');
+                noQuestionsMsg.className = 'question-content';
+                noQuestionsMsg.textContent = '该文件中没有有效的题目数据';
+                fileCard.appendChild(noQuestionsMsg);
+            } else {
+                // 为文件中的每个题目创建卡片
+                questionsToDisplay.forEach((question, qIndex) => {
+                    const questionCard = document.createElement('div');
+                    questionCard.className = 'question-card';
 
-                const detailsDiv = document.createElement('div');
-                detailsDiv.className = 'question-details';
+                    const questionId = document.createElement('div');
+                    questionId.className = 'question-id';
+                    questionId.textContent = `题目 ${qIndex + 1}: ${question.id}`;
+                    questionCard.appendChild(questionId);
 
-                const capabilityDetail = document.createElement('div');
-                capabilityDetail.className = 'question-detail';
-                capabilityDetail.innerHTML = `<strong>能力分类:</strong> ${question.capability}`;
+                    const detailsDiv = document.createElement('div');
+                    detailsDiv.className = 'question-details';
 
-                const domainDetail = document.createElement('div');
-                domainDetail.className = 'question-detail';
-                domainDetail.innerHTML = `<strong>领域分类:</strong> ${question.domain}`;
+                    const capabilityDetail = document.createElement('div');
+                    capabilityDetail.className = 'question-detail';
+                    capabilityDetail.innerHTML = `<strong>能力分类:</strong> ${question.capability}`;
 
-                const intentDetail = document.createElement('div');
-                intentDetail.className = 'question-detail';
-                intentDetail.innerHTML = `<strong>题目意图:</strong> ${question.intent}`;
+                    const domainDetail = document.createElement('div');
+                    domainDetail.className = 'question-detail';
+                    domainDetail.innerHTML = `<strong>领域分类:</strong> ${question.domain}`;
 
-                const tagsDetail = document.createElement('div');
-                tagsDetail.className = 'question-detail';
-                tagsDetail.innerHTML = `<strong>标签:</strong> ${question.tags.join(', ')}`;
+                    const intentDetail = document.createElement('div');
+                    intentDetail.className = 'question-detail';
+                    intentDetail.innerHTML = `<strong>题目意图:</strong> ${question.intent}`;
 
-                detailsDiv.appendChild(capabilityDetail);
-                detailsDiv.appendChild(domainDetail);
-                detailsDiv.appendChild(intentDetail);
-                detailsDiv.appendChild(tagsDetail);
+                    const tagsDetail = document.createElement('div');
+                    tagsDetail.className = 'question-detail';
+                    tagsDetail.innerHTML = `<strong>标签:</strong> ${question.tags?.join(', ') || '无'}`;
 
-                questionCard.appendChild(detailsDiv);
+                    detailsDiv.appendChild(capabilityDetail);
+                    detailsDiv.appendChild(domainDetail);
+                    detailsDiv.appendChild(intentDetail);
+                    detailsDiv.appendChild(tagsDetail);
 
-                // 添加展开按钮以显示完整内容
-                const expandBtn = document.createElement('button');
-                expandBtn.className = 'btn btn-secondary';
-                expandBtn.textContent = '查看完整内容';
-                expandBtn.style.marginTop = '10px';
+                    questionCard.appendChild(detailsDiv);
 
-                expandBtn.addEventListener('click', function() {
-                    // 创建完整内容显示区域
-                    const fullContentDiv = document.createElement('div');
-                    fullContentDiv.className = 'question-content';
+                    // 添加展开按钮以显示完整内容
+                    const expandBtn = document.createElement('button');
+                    expandBtn.className = 'btn btn-secondary';
+                    expandBtn.textContent = '查看完整内容';
+                    expandBtn.style.marginTop = '10px';
 
-                    // 生成该题目的YAML内容
-                    const singleQuestionData = JSON.parse(JSON.stringify(fileData.data)); // 深拷贝
-                    singleQuestionData.questions = [question]; // 只保留当前题目
+                    expandBtn.addEventListener('click', function() {
+                        // 创建完整内容显示区域
+                        const fullContentDiv = document.createElement('div');
+                        fullContentDiv.className = 'question-content';
 
-                    fullContentDiv.textContent = toYAML(singleQuestionData);
+                        // 根据数据结构生成YAML内容
+                        let singleQuestionData;
+                        if (fileData.data) {
+                            // 如果原始数据包含在 .data 属性中
+                            singleQuestionData = JSON.parse(JSON.stringify(fileData.data));
+                            singleQuestionData.questions = [question];
+                        } else {
+                            // 否则直接使用 fileData
+                            singleQuestionData = JSON.parse(JSON.stringify(fileData));
+                            singleQuestionData.questions = [question];
+                        }
 
-                    // 切换显示状态
-                    if (fullContentDiv.parentNode && fullContentDiv.parentNode === questionCard) {
-                        fullContentDiv.remove();
-                        expandBtn.textContent = '查看完整内容';
-                    } else {
-                        // 关闭其他已展开的内容
-                        const existingFullContent = questionCard.querySelector('.question-content');
-                        if (existingFullContent) {
-                            existingFullContent.remove();
+                        fullContentDiv.textContent = toYAML(singleQuestionData);
+
+                        // 切换显示状态
+                        if (fullContentDiv.parentNode && fullContentDiv.parentNode === questionCard) {
+                            fullContentDiv.remove();
                             expandBtn.textContent = '查看完整内容';
                         } else {
-                            questionCard.appendChild(fullContentDiv);
-                            expandBtn.textContent = '隐藏完整内容';
+                            // 关闭其他已展开的内容
+                            const existingFullContent = questionCard.querySelector('.question-content');
+                            if (existingFullContent) {
+                                existingFullContent.remove();
+                                expandBtn.textContent = '查看完整内容';
+                            } else {
+                                questionCard.appendChild(fullContentDiv);
+                                expandBtn.textContent = '隐藏完整内容';
+                            }
                         }
-                    }
-                });
+                    });
 
-                questionCard.appendChild(expandBtn);
-                fileCard.appendChild(questionCard);
-            });
+                    questionCard.appendChild(expandBtn);
+                    fileCard.appendChild(questionCard);
+                });
+            }
 
             questionsList.appendChild(fileCard);
         });
@@ -146,43 +169,61 @@ document.addEventListener('DOMContentLoaded', function() {
         const selectedDomain = filterDomain.value;
 
         // 获取所有题目
-        const allQuestions = loadQuestionsFromFolder();
+        loadQuestionsFromFolder().then(allQuestions => {
+            // 过滤题目
+            const filteredQuestions = allQuestions.filter(fileData => {
+                // 确定能力和领域值
+                const capability = fileData.capability || (fileData.data ? fileData.data.capability : null);
+                const domain = fileData.domain || (fileData.data ? fileData.data.domain : null);
 
-        // 过滤题目
-        const filteredQuestions = allQuestions.filter(fileData => {
-            // 检查文件级别的过滤条件
-            const matchesCapability = !selectedCapability || fileData.data.capability === selectedCapability;
-            const matchesDomain = !selectedDomain || fileData.data.domain === selectedDomain;
+                const matchesCapability = !selectedCapability || capability === selectedCapability;
+                const matchesDomain = !selectedDomain || domain === selectedDomain;
 
-            // 检查文件中是否有匹配的题目
-            const hasMatchingQuestion = fileData.data.questions.some(question => {
-                const matchesSearch =
-                    !searchTerm ||
-                    question.id.toLowerCase().includes(searchTerm) ||
-                    question.intent.toLowerCase().includes(searchTerm) ||
-                    question.human_prompt_seed.toLowerCase().includes(searchTerm) ||
-                    question.tags.some(tag => tag.toLowerCase().includes(searchTerm)) ||
-                    fileData.data.capability.toLowerCase().includes(searchTerm) ||
-                    fileData.data.domain.toLowerCase().includes(searchTerm);
+                // 检查文件中是否有匹配的题目
+                const questionsToSearch = fileData.questions || (fileData.data ? fileData.data.questions : []);
 
-                return matchesSearch;
+                if (!questionsToSearch || questionsToSearch.length === 0) {
+                    // 如果没有题目，检查文件级搜索词匹配
+                    const matchesSearch = !searchTerm ||
+                        (fileData.originalFileName && fileData.originalFileName.toLowerCase().includes(searchTerm)) ||
+                        (fileData.filename && fileData.filename.toLowerCase().includes(searchTerm)) ||
+                        (capability && capability.toLowerCase().includes(searchTerm)) ||
+                        (domain && domain.toLowerCase().includes(searchTerm));
+
+                    return matchesCapability && matchesDomain && matchesSearch;
+                }
+
+                const hasMatchingQuestion = questionsToSearch.some(question => {
+                    const matchesSearch =
+                        !searchTerm ||
+                        question.id.toLowerCase().includes(searchTerm) ||
+                        question.intent.toLowerCase().includes(searchTerm) ||
+                        question.human_prompt_seed.toLowerCase().includes(searchTerm) ||
+                        question.tags?.some(tag => tag.toLowerCase().includes(searchTerm)) ||
+                        capability?.toLowerCase().includes(searchTerm) ||
+                        domain?.toLowerCase().includes(searchTerm);
+
+                    return matchesSearch;
+                });
+
+                return matchesCapability && matchesDomain && hasMatchingQuestion;
             });
 
-            return matchesCapability && matchesDomain && hasMatchingQuestion;
+            // 显示过滤后的题目
+            displayQuestions(filteredQuestions);
         });
-
-        // 显示过滤后的题目
-        displayQuestions(filteredQuestions);
     }
 
     // 定期刷新数据（例如，每分钟）
-    setInterval(() => {
+    setInterval(async () => {
         // 检查是否有新的提交
         const currentCount = questionsList.children.length;
-        const newQuestions = loadQuestionsFromFolder();
-
-        if (newQuestions.length !== currentCount) {
-            loadAndDisplayQuestions();  // 重新加载数据
-        }
+        // 等待一小段时间以确保数据写入完成
+        await new Promise(resolve => setTimeout(resolve, 100));
+        loadQuestionsFromFolder().then(newQuestions => {
+            if (newQuestions.length !== currentCount) {
+                loadAndDisplayQuestions();  // 重新加载数据
+            }
+        });
     }, 60000); // 每分钟检查一次
 });

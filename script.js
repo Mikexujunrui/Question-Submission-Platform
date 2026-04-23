@@ -74,49 +74,240 @@ function toYAML(obj) {
     return objectToYAML(obj);
 }
 
-// 使用localStorage来模拟存储已提交的题目
-const SUBMITTED_QUESTIONS_KEY = 'submittedQuestions';
+// 数据库相关变量
+let db;
+const DB_NAME = 'QuestionSubmissionDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'submittedQuestions';
 
-// 保存题目到本地存储
-function saveQuestionsToFile(questionsData) {
-    try {
-        // 从本地存储获取现有的题目集合
-        let existingData = JSON.parse(localStorage.getItem(SUBMITTED_QUESTIONS_KEY) || '[]');
+// 初始化IndexedDB
+function initDB() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
 
-        // 为数据添加时间戳作为唯一标识
-        const newData = {
-            timestamp: Date.now(),
-            filename: `${questionsData.capability}_${questionsData.domain}_${Date.now()}.yaml`,
-            data: questionsData
+        request.onerror = () => {
+            console.error('数据库打开失败:', request.error);
+            // 不要在这里reject，而是继续使用localStorage
+            resolve(null);
         };
 
-        // 添加新数据到数组
-        existingData.push(newData);
+        request.onsuccess = () => {
+            db = request.result;
+            console.log('数据库打开成功');
+            resolve(db);
+        };
 
-        // 保存回本地存储
-        localStorage.setItem(SUBMITTED_QUESTIONS_KEY, JSON.stringify(existingData));
-
-        return true;
-    } catch (error) {
-        console.error('保存题目时出错:', error);
-        return false;
-    }
+        request.onupgradeneeded = (event) => {
+            db = event.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+                const objectStore = db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                objectStore.createIndex('timestamp', 'timestamp', { unique: false });
+                objectStore.createIndex('filename', 'filename', { unique: false });
+                console.log('对象仓库创建成功');
+            }
+        };
+    });
 }
 
-// 从本地存储获取所有已提交的题目
-function getAllSubmittedQuestions() {
-    try {
-        const storedData = localStorage.getItem(SUBMITTED_QUESTIONS_KEY);
-        if (!storedData) {
-            return [];
+// 保存题目到IndexedDB
+function saveQuestionsToFile(questionsData) {
+    return new Promise((resolve, reject) => {
+        // 确保数据库已初始化，否则等待一段时间
+        if (!db) {
+            console.warn('数据库尚未初始化，等待...');
+            setTimeout(() => {
+                if (!db) {
+                    console.error('数据库初始化失败，使用localStorage');
+                    // 回退到localStorage
+                    try {
+                        let existingData = JSON.parse(localStorage.getItem('submittedQuestions') || '[]');
+                        const newData = {
+                            id: Date.now(),
+                            timestamp: Date.now(),
+                            filename: `${questionsData.capability}_${questionsData.domain}_${Date.now()}.yaml`,
+                            data: questionsData
+                        };
+                        existingData.push(newData);
+                        localStorage.setItem('submittedQuestions', JSON.stringify(existingData));
+                        resolve(true);
+                    } catch (e) {
+                        console.error('保存到localStorage也失败:', e);
+                        reject(new Error('无法保存数据，数据库和localStorage均失败'));
+                    }
+                    return;
+                }
+
+                // 如果此时数据库已初始化，再次尝试保存
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const objectStore = transaction.objectStore(STORE_NAME);
+
+                const submission = {
+                    timestamp: Date.now(),
+                    filename: `${questionsData.capability}_${questionsData.domain}_${Date.now()}.yaml`,
+                    data: questionsData,
+                    yamlContent: toYAML(questionsData)
+                };
+
+                const request = objectStore.add(submission);
+
+                request.onsuccess = () => {
+                    console.log('题目保存成功', request.result);
+                    resolve(true);
+                };
+
+                request.onerror = () => {
+                    console.error('题目保存失败', request.error);
+                    reject(request.error);
+                };
+            }, 100);
+            return;
         }
 
-        const parsedData = JSON.parse(storedData);
-        return parsedData.map(item => item.data);
-    } catch (error) {
-        console.error('获取题目时出错:', error);
-        return [];
-    }
+        const transaction = db.transaction([STORE_NAME], 'readwrite');
+        const objectStore = transaction.objectStore(STORE_NAME);
+
+        const submission = {
+            timestamp: Date.now(),
+            filename: `${questionsData.capability}_${questionsData.domain}_${Date.now()}.yaml`,
+            data: questionsData,
+            yamlContent: toYAML(questionsData)
+        };
+
+        const request = objectStore.add(submission);
+
+        request.onsuccess = () => {
+            console.log('题目保存成功', request.result);
+            resolve(true);
+        };
+
+        request.onerror = () => {
+            console.error('题目保存失败', request.error);
+            reject(request.error);
+        };
+    });
+}
+
+// 从IndexedDB获取所有已提交的题目
+function getAllSubmittedQuestions() {
+    return new Promise((resolve, reject) => {
+        if (!db) {
+            console.error('数据库未初始化');
+            // 回退到localStorage
+            try {
+                const storedData = localStorage.getItem('submittedQuestions');
+                const parsedData = storedData ? JSON.parse(storedData) : [];
+                // 直接返回题目数据而不是包装过的对象
+                resolve(parsedData.map(item => item.data).filter(data => data !== undefined));
+            } catch (e) {
+                console.error('从localStorage获取数据失败:', e);
+                resolve([]);
+            }
+            return;
+        }
+
+        const transaction = db.transaction([STORE_NAME], 'readonly');
+        const objectStore = transaction.objectStore(STORE_NAME);
+        const request = objectStore.getAll();
+
+        request.onsuccess = () => {
+            // 直接返回题目数据而不是包装过的对象
+            resolve(request.result.map(item => item.data).filter(data => data !== undefined));
+        };
+
+        request.onerror = () => {
+            console.error('获取数据失败', request.error);
+            // 如果IndexedDB失败，回退到localStorage
+            try {
+                const storedData = localStorage.getItem('submittedQuestions');
+                const parsedData = storedData ? JSON.parse(storedData) : [];
+                resolve(parsedData.map(item => item.data).filter(data => data !== undefined));
+            } catch (e) {
+                console.error('回退到localStorage也失败:', e);
+                reject(request.error);
+            }
+        };
+    }).catch(() => {
+        // 错误处理，回退到localStorage
+        try {
+            const storedData = localStorage.getItem('submittedQuestions');
+            const parsedData = storedData ? JSON.parse(storedData) : [];
+            return parsedData.map(item => item.data).filter(data => data !== undefined);
+        } catch (e) {
+            console.error('从localStorage获取数据也失败:', e);
+            return [];
+        }
+    });
+}
+
+// 获取提交的文件列表
+function getSubmittedFiles() {
+    return new Promise((resolve, reject) => {
+        if (!db) {
+            // 如果数据库未初始化，从localStorage获取数据
+            console.warn('数据库未初始化，从localStorage获取数据');
+            try {
+                const storedData = localStorage.getItem('submittedQuestions');
+                const parsedData = storedData ? JSON.parse(storedData) : [];
+                resolve(parsedData.map(item => ({
+                    id: item.id,
+                    filename: item.filename,
+                    timestamp: item.timestamp,
+                    data: item.data
+                })));
+            } catch (e) {
+                console.error('从localStorage获取文件列表失败:', e);
+                resolve([]);
+            }
+            return;
+        }
+
+        const transaction = db.transaction([STORE_NAME], 'readonly');
+        const objectStore = transaction.objectStore(STORE_NAME);
+        const request = objectStore.getAll();
+
+        request.onsuccess = () => {
+            const files = request.result.map(item => ({
+                id: item.id,
+                filename: item.filename,
+                timestamp: item.timestamp,
+                data: item.data
+            }));
+            resolve(files);
+        };
+
+        request.onerror = () => {
+            console.error('获取文件列表失败', request.error);
+            // 如果IndexedDB失败，回退到localStorage
+            try {
+                const storedData = localStorage.getItem('submittedQuestions');
+                const parsedData = storedData ? JSON.parse(storedData) : [];
+                resolve(parsedData.map(item => ({
+                    id: item.id,
+                    filename: item.filename,
+                    timestamp: item.timestamp,
+                    data: item.data
+                })));
+            } catch (e) {
+                console.error('回退到localStorage也失败:', e);
+                reject(request.error);
+            }
+        };
+    }).catch(() => {
+        // 如果IndexedDB操作失败，尝试从localStorage获取数据
+        try {
+            const storedData = localStorage.getItem('submittedQuestions');
+            const parsedData = storedData ? JSON.parse(storedData) : [];
+            return parsedData.map(item => ({
+                id: item.id,
+                filename: item.filename,
+                timestamp: item.timestamp,
+                data: item.data
+            }));
+        } catch (e) {
+            console.error('从localStorage获取数据也失败:', e);
+            return [];
+        }
+    });
 }
 
 // 格式化YAML以提高可读性
@@ -129,17 +320,52 @@ function formatYAML(yamlString) {
 function loadQuestionsFromFolder() {
     // 这个函数在浏览器环境中无法直接访问文件系统
     // 实际应用中需要后端API来读取"提交题库"文件夹中的文件
-    // 这里返回localStorage中的数据作为模拟
+    // 这里返回IndexedDB或localStorage中的数据作为模拟
 
-    const storedData = localStorage.getItem(SUBMITTED_QUESTIONS_KEY);
-    if (!storedData) {
-        return [];
-    }
-
-    const parsedData = JSON.parse(storedData);
-    return parsedData.map(item => ({
-        ...item.data,
-        originalFileName: item.filename,
-        submittedTime: new Date(item.timestamp).toLocaleString()
-    }));
+    return new Promise((resolve) => {
+        getSubmittedFiles().then(files => {
+            // 返回包含完整数据结构的文件数组
+            resolve(files.map(file => {
+                // 如果文件数据中有完整的题目数据，使用它
+                if (file.data) {
+                    return {
+                        ...file.data,  // 展开原数据中的题目数据
+                        id: file.id,
+                        timestamp: file.timestamp,
+                        filename: file.filename,
+                        originalFileName: file.filename,
+                        submittedTime: new Date(file.timestamp).toLocaleString('zh-CN')
+                    };
+                } else {
+                    // 否则返回文件本身的信息
+                    return {
+                        id: file.id,
+                        timestamp: file.timestamp,
+                        filename: file.filename,
+                        originalFileName: file.filename,
+                        submittedTime: new Date(file.timestamp).toLocaleString('zh-CN')
+                    };
+                }
+            }));
+        }).catch(() => {
+            resolve([]);
+        });
+    });
 }
+
+// 页面加载完成后初始化数据库
+document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        await initDB();
+        console.log('数据库初始化完成');
+    } catch (err) {
+        console.warn('初始化数据库时出现错误，将使用localStorage作为备选方案:', err);
+    }
+});
+
+// 确保在页面卸载前关闭数据库连接
+window.addEventListener('beforeunload', () => {
+    if (db) {
+        db.close();
+    }
+});
