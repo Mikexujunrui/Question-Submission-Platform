@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>题目导入工具</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .instructions {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .file-list {
+            margin-bottom: 30px;
+        }
+        .file-item {
+            padding: 10px;
+            border: 1px solid #ddd;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            background: #f9f9f9;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .file-info {
+            flex-grow: 1;
+        }
+        .file-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .btn {
+            padding: 8px 16px;
+            background: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .btn:hover {
+            background: #0b7dda;
+        }
+        .btn-success {
+            background: #4CAF50;
+        }
+        .btn-success:hover {
+            background: #45a049;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            display: none;
+        }
+        .status.success {
+            background: #dff0d8;
+            color: #3c763d;
+            display: block;
+        }
+        .status.error {
+            background: #f2dede;
+            color: #a94442;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>题目导入工具</h1>
+
+        <div class="instructions">
+            <p><strong>使用说明：</strong>此工具将自动扫描题库文件夹中的YAML文件，并将它们导入到本地数据库中，以便在原始题目系统中使用。</p>
+        </div>
+
+        <div id="status" class="status"></div>
+
+        <div id="file-list" class="file-list">
+            <p>正在扫描题库文件...</p>
+        </div>
+
+        <div style="margin-top: 20px; text-align: center;">
+            <a href="./view.html" class="btn">查看已导入的题目</a>
+            <a href="./submit.html" class="btn">提交新题目</a>
+        </div>
+    </div>
+
+    <script>
+        // 引入原始系统中的数据库相关函数
+        let db;
+        const DB_NAME = 'QuestionSubmissionDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'submittedQuestions';
+
+        // 初始化IndexedDB
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+                request.onerror = () => {
+                    console.error('数据库打开失败:', request.error);
+                    reject(request.error);
+                };
+
+                request.onsuccess = () => {
+                    db = request.result;
+                    console.log('数据库打开成功');
+                    resolve(db);
+                };
+
+                request.onupgradeneeded = (event) => {
+                    db = event.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        const objectStore = db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                        objectStore.createIndex('timestamp', 'timestamp', { unique: false });
+                        objectStore.createIndex('filename', 'filename', { unique: false });
+                        console.log('对象仓库创建成功');
+                    }
+                };
+            });
+        }
+
+        // 保存题目到IndexedDB
+        function saveQuestionsToDB(questionsData, filename) {
+            return new Promise((resolve, reject) => {
+                if (!db) {
+                    reject(new Error('数据库未初始化'));
+                    return;
+                }
+
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const objectStore = transaction.objectStore(STORE_NAME);
+
+                // 生成YAML内容
+                const yamlContent = toYAML(questionsData);
+
+                const submission = {
+                    timestamp: Date.now(),
+                    filename: filename,
+                    data: questionsData,
+                    yamlContent: yamlContent
+                };
+
+                const request = objectStore.add(submission);
+
+                request.onsuccess = () => {
+                    console.log('题目保存成功', request.result);
+                    resolve(true);
+                };
+
+                request.onerror = () => {
+                    console.error('题目保存失败', request.error);
+                    reject(request.error);
+                };
+            });
+        }
+
+        // 将对象转换为YAML格式（简化版）
+        function toYAML(obj, indent = 0) {
+            const indentStr = '  '.repeat(indent);
+            let yaml = '';
+
+            for (const [key, value] of Object.entries(obj)) {
+                yaml += `${indentStr}${key}: `;
+
+                if (value === null || value === undefined) {
+                    yaml += 'null\n';
+                } else if (typeof value === 'string') {
+                    // 如果字符串包含换行符，则使用块文字标量
+                    if (value.includes('\n')) {
+                        yaml += '|\n' + value.split('\n').map(line => `${indentStr}  ${line}`).join('\n') + '\n';
+                    } else {
+                        // 简单字符串，如果包含特殊字符则用引号括起来
+                        if (value.match(/[!@#$%^&*(),.?":{}|<>[\]\\;'`~]/) && !value.match(/^[\w\s]+$/)) {
+                            yaml += `"${value}"\n`;
+                        } else {
+                            yaml += `${value}\n`;
+                        }
+                    }
+                } else if (typeof value === 'number' || typeof value === 'boolean') {
+                    yaml += `${value}\n`;
+                } else if (Array.isArray(value)) {
+                    if (value.length === 0) {
+                        yaml += '[]\n';
+                    } else {
+                        yaml += '\n';
+                        for (const item of value) {
+                            if (typeof item === 'object' && item !== null) {
+                                yaml += `${indentStr}- `;
+                                const itemEntries = Object.entries(item);
+                                if (itemEntries.length === 1) {
+                                    // 单个属性的对象
+                                    const [subKey, subValue] = itemEntries[0];
+                                    yaml += `${subKey}: ${subValue}\n`;
+                                } else {
+                                    // 多个属性的对象
+                                    yaml += '\n';
+                                    for (const [subKey, subValue] of itemEntries) {
+                                        if (typeof subValue === 'object' && subValue !== null && !Array.isArray(subValue)) {
+                                            yaml += `${indentStr}  ${subKey}:\n`;
+                                            for (const [subSubKey, subSubValue] of Object.entries(subValue)) {
+                                                yaml += `${indentStr}    ${subSubKey}: ${subSubValue}\n`;
+                                            }
+                                        } else if (Array.isArray(subValue)) {
+                                            yaml += `${indentStr}  ${subKey}: []\n`;
+                                        } else {
+                                            yaml += `${indentStr}  ${subKey}: ${subValue}\n`;
+                                        }
+                                    }
+                                }
+                            } else {
+                                yaml += `${indentStr}- ${item}\n`;
+                            }
+                        }
+                    }
+                } else if (typeof value === 'object') {
+                    yaml += '\n';
+                    yaml += toYAML(value, indent + 1);
+                } else {
+                    yaml += `${value}\n`;
+                }
+            }
+
+            return yaml;
+        }
+
+        // 显示状态消息
+        function showStatus(message, isSuccess = true) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = 'status ' + (isSuccess ? 'success' : 'error');
+        }
+
+        // 加载并显示文件列表
+        async function loadFileList() {
+            const fileListDiv = document.getElementById('file-list');
+
+            try {
+                // 尝试从后端API获取文件列表
+                const response = await fetch('/api/files');
+                if (!response.ok) {
+                    throw new Error('无法连接到后端服务');
+                }
+
+                const files = await response.json();
+
+                if (files.length === 0) {
+                    fileListDiv.innerHTML = '<p>题库目录中没有找到YAML文件。</p>';
+                    return;
+                }
+
+                let html = `<h3>发现 ${files.length} 个YAML文件</h3>`;
+                html += '<div class="file-list">';
+
+                for (const file of files) {
+                    html += `
+                        <div class="file-item">
+                            <div class="file-info">
+                                <strong>${file}</strong>
+                            </div>
+                            <div class="file-actions">
+                                <button class="btn" onclick="loadAndImportFile('${file}')">导入此文件</button>
+                                <button class="btn" onclick="viewFile('${file}')">预览内容</button>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                html += '</div>';
+                fileListDiv.innerHTML = html;
+            } catch (error) {
+                console.error('加载文件列表时出错:', error);
+
+                // 如果后端API不可用，提供手动导入说明
+                fileListDiv.innerHTML = `
+                    <div class="instructions">
+                        <p><strong>注意：</strong>无法连接到后端API。请确认已按照以下步骤操作：</p>
+                        <ol>
+                            <li>确保已启动题目系统服务器 (python server.py)</li>
+                            <li>服务器应在 http://127.0.0.1:5000 上运行</li>
+                            <li>如果仍有问题，请联系技术支持</li>
+                        </ol>
+                    </div>
+                    <p>您仍然可以直接使用原始的题目系统：</p>
+                    <div style="text-align: center; margin: 20px 0;">
+                        <a href="./view.html" class="btn">查看题目系统</a>
+                        <a href="./submit.html" class="btn">提交题目系统</a>
+                    </div>
+                `;
+            }
+        }
+
+        // 加载并导入单个文件
+        async function loadAndImportFile(filename) {
+            const btn = event.target;
+            btn.disabled = true;
+            btn.textContent = '导入中...';
+
+            try {
+                // 从后端加载文件内容
+                const response = await fetch(`/api/file/${encodeURIComponent(filename)}`);
+                if (!response.ok) {
+                    throw new Error('无法加载文件内容');
+                }
+
+                const data = await response.json();
+
+                // 保存到本地数据库
+                await saveQuestionsToDB(data, filename);
+
+                showStatus(`${filename} 已成功导入到本地数据库`, true);
+                btn.className = 'btn btn-success';
+                btn.textContent = '导入成功';
+            } catch (error) {
+                console.error('导入文件时出错:', error);
+                showStatus(`导入 ${filename} 时出错: ${error.message}`, false);
+                btn.disabled = false;
+                btn.textContent = '重新导入';
+            }
+        }
+
+        // 预览文件内容
+        async function viewFile(filename) {
+            try {
+                const response = await fetch(`/api/file/${encodeURIComponent(filename)}`);
+                if (!response.ok) {
+                    throw new Error('无法加载文件内容');
+                }
+
+                const data = await response.json();
+
+                // 在新窗口中显示内容
+                const contentWindow = window.open('', '_blank');
+                contentWindow.document.write(`
+                    <html>
+                        <head>
+                            <title>预览: ${filename}</title>
+                            <style>
+                                body { font-family: Consolas, monospace; padding: 20px; }
+                                pre { background: #f4f4f4; padding: 15px; border-radius: 5px; white-space: pre-wrap; }
+                            </style>
+                        </head>
+                        <body>
+                            <h2>文件: ${filename}</h2>
+                            <pre>${toYAML(data)}</pre>
+                        </body>
+                    </html>
+                `);
+            } catch (error) {
+                console.error('预览文件时出错:', error);
+                alert(`预览 ${filename} 时出错: ${error.message}`);
+            }
+        }
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', async function() {
+            try {
+                // 初始化数据库
+                await initDB();
+                console.log('数据库初始化完成');
+
+                // 加载文件列表
+                await loadFileList();
+            } catch (error) {
+                console.error('初始化失败:', error);
+                showStatus(`初始化失败: ${error.message}`, false);
+            }
+        });
+    </script>
+</body>
+</html>

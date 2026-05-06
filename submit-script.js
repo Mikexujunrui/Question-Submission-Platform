@@ -59,13 +59,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 const dataFile = {
                     key: dfEl.querySelector('.data-file-key').value,
                     path: dfEl.querySelector('.data-file-path').value,
-                    oss_url: dfEl.querySelector('.data-file-oss-url').value || undefined,
+                    oss_url: dfEl.querySelector('.data-file-oss-url').value || '',
                     description: dfEl.querySelector('.data-file-description').value
                 };
 
                 // 只有当至少有一个字段不为空时才添加
                 if (dataFile.key || dataFile.path || dataFile.description) {
-                    if (!dataFile.oss_url) delete dataFile.oss_url; // 如果oss_url为空则删除该字段
+                    // 如果oss_url为空则设置为空字符串
+                    if (!dataFile.oss_url) dataFile.oss_url = '';
                     question.data_files.push(dataFile);
                 }
             });
@@ -104,18 +105,46 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
 
+            // 收集预算约束
+            const budgetElements = questionEl.querySelectorAll('.budget-constraints-container .sub-item');
+            budgetElements.forEach(bEl => {
+                const budgetKey = bEl.querySelector('.budget-key').value;
+                const maxValue = parseFloat(bEl.querySelector('.budget-max').value);
+
+                if (budgetKey && !isNaN(maxValue)) {
+                    // 预算约束通常是作为一个特殊的参考答案添加的
+                    const budgetConstraint = {
+                        key: budgetKey,
+                        value: {
+                            max: maxValue
+                        }
+                    };
+
+                    // 如果有单位值，也添加到value中
+                    const unitValue = bEl.querySelector('.budget-unit').value;
+                    if (unitValue) {
+                        budgetConstraint.value.unit = unitValue;
+                    }
+
+                    question.reference_answers.push(budgetConstraint);
+                }
+            });
+
             // 只有当ID不为空时才添加题目
             if (question.id) {
                 questions.push(question);
             }
         });
 
-        return {
-            version,
-            capability,
-            domain,
-            questions
+        // 构建符合题库格式的数据结构
+        const formattedData = {
+            version: version,
+            capability: capability,
+            domain: domain,
+            questions: questions
         };
+
+        return formattedData;
     }
 
     // 添加新题目
@@ -129,6 +158,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const addDataFileBtn = newQuestion.querySelector('.add-data-file');
         const addRefAnswerBtn = newQuestion.querySelector('.add-reference-answer');
         const addScoringItemBtn = newQuestion.querySelector('.add-scoring-item');
+        const addBudgetConstraintBtn = newQuestion.querySelector('.add-budget-constraint');
 
         removeBtn.addEventListener('click', function() {
             questionItem.remove();
@@ -145,6 +175,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
         addScoringItemBtn.addEventListener('click', function() {
             addScoringItem(this.closest('.question-item'));
+        });
+
+        addBudgetConstraintBtn.addEventListener('click', function() {
+            addBudgetConstraint(this.closest('.question-item'));
         });
 
         questionsContainer.appendChild(newQuestion);
@@ -227,6 +261,30 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         container.appendChild(newScoringItem);
+        updateYAMLPreview();
+    }
+
+    // 为题目添加预算约束项
+    function addBudgetConstraint(questionItem) {
+        const template = document.getElementById('budget-constraint-template');
+        const newBudgetConstraint = template.content.cloneNode(true);
+
+        const container = questionItem.querySelector('.budget-constraints-container');
+        const budgetConstraintItem = newBudgetConstraint.querySelector('.sub-item');
+        const removeBtn = newBudgetConstraint.querySelector('.remove-budget-constraint');
+
+        removeBtn.addEventListener('click', function() {
+            budgetConstraintItem.remove();
+            updateYAMLPreview();
+        });
+
+        // 为新添加的输入框添加事件监听器以更新预览
+        const inputs = budgetConstraintItem.querySelectorAll('input');
+        inputs.forEach(input => {
+            input.addEventListener('input', updateYAMLPreview);
+        });
+
+        container.appendChild(newBudgetConstraint);
         updateYAMLPreview();
     }
 

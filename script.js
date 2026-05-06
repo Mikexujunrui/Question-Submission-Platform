@@ -1,6 +1,6 @@
 // 通用辅助函数
 
-// 将对象转换为YAML格式（简化版）
+// 将对象转换为YAML格式（优化版，更适合题库格式）
 function objectToYAML(obj, indent = 0) {
     const indentStr = '  '.repeat(indent);
     let yaml = '';
@@ -31,14 +31,26 @@ function objectToYAML(obj, indent = 0) {
                 yaml += '\n';
                 for (const item of value) {
                     if (typeof item === 'object' && item !== null) {
+                        // 对象数组项目使用破折号缩进格式
                         yaml += `${indentStr}- `;
+
+                        // 如果对象只有一个键值对，使用内联格式
                         const itemEntries = Object.entries(item);
                         if (itemEntries.length === 1) {
-                            // 单个属性的对象
                             const [subKey, subValue] = itemEntries[0];
-                            yaml += `${subKey}: ${subValue}\n`;
+                            yaml += `${subKey}: `;
+
+                            // 处理子值的格式
+                            if (typeof subValue === 'object' && subValue !== null && !Array.isArray(subValue)) {
+                                yaml += '\n';
+                                for (const [subSubKey, subSubValue] of Object.entries(subValue)) {
+                                    yaml += `${indentStr}  ${subSubKey}: ${subSubValue}\n`;
+                                }
+                            } else {
+                                yaml += `${subValue}\n`;
+                            }
                         } else {
-                            // 多个属性的对象
+                            // 多个键值对的对象，每个键值对占一行
                             yaml += '\n';
                             for (const [subKey, subValue] of itemEntries) {
                                 if (typeof subValue === 'object' && subValue !== null && !Array.isArray(subValue)) {

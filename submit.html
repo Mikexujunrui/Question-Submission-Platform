@@ -123,6 +123,12 @@
                 <button type="button" class="btn btn-secondary add-scoring-item">添加评分项</button>
                 <div class="scoring-checklist-container"></div>
             </div>
+
+            <div class="form-group">
+                <label>预算限制 (Budget Constraints):</label>
+                <button type="button" class="btn btn-secondary add-budget-constraint">添加预算约束</button>
+                <div class="budget-constraints-container"></div>
+            </div>
         </div>
     </template>
 
@@ -210,6 +216,28 @@
             <div class="form-group">
                 <label>权重 (可选):</label>
                 <input type="text" class="scoring-weight" placeholder="权重值，默认为1.0">
+            </div>
+        </div>
+    </template>
+
+    <!-- Budget Constraint Template -->
+    <template id="budget-constraint-template">
+        <div class="sub-item">
+            <div class="sub-item-header">
+                <span>预算约束</span>
+                <button type="button" class="btn-danger remove-budget-constraint">删除</button>
+            </div>
+            <div class="form-group">
+                <label>键名:</label>
+                <input type="text" class="budget-key" placeholder="如: turn_budget, duration_budget, token_budget_total">
+            </div>
+            <div class="form-group">
+                <label>最大值:</label>
+                <input type="number" class="budget-max" placeholder="预算的最大值">
+            </div>
+            <div class="form-group">
+                <label>单位 (可选):</label>
+                <input type="text" class="budget-unit" placeholder="如: turns, ms, tokens">
             </div>
         </div>
     </template>
